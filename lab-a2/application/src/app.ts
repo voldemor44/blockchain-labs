@@ -1,0 +1,121 @@
+// Application cliente du Lab A2 — usage :
+//   node dist/app.js scenario [ID]        création, transfert, rappel, tentative interdite
+//   node dist/app.js ecouter              écoute des événements LotRappele (Ctrl+C pour arrêter)
+//   node dist/app.js lire ID              état et historique d'un lot
+//   node dist/app.js prix ID MONTANT      défi : prix d'achat dans la collection privée
+import { checkpointers, Contract, EndorseError, Gateway, StatusCode } from '@hyperledger/fabric-gateway';
+import * as crypto from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
+import { fermer, ouvrirSession } from './connexion';
+
+const CANAL = process.env.CANAL ?? 'sante';
+const CHAINCODE = process.env.CHAINCODE ?? 'lots';
+const decodeur = new TextDecoder();
+
+function contrat(g: Gateway): Contract {
+    return g.getNetwork(CANAL).getContract(CHAINCODE);
+}
+
+// Affiche proprement l'erreur renvoyée par les pairs endosseurs
+function expliquer(e: unknown): string {
+    if (e instanceof EndorseError) {
+        return e.details.map((d) => `${d.mspId} (${d.address}) : ${d.message}`).join(' | ') || e.message;
+    }
+    return e instanceof Error ? e.message : String(e);
+}
+
+// Lecture : un seul pair, rien n'est inscrit
+async function lireLot(c: Contract, id: string): Promise<Record<string, unknown>> {
+    return JSON.parse(decodeur.decode(await c.evaluateTransaction('LireLot', id)));
+}
+
+// Écriture : on attend le statut final, et on réessaie en cas de conflit de versions
+async function soumettre(c: Contract, fonction: string, ...args: string[]): Promise<string> {
+    // À COMPLÉTER (voir la fiche du lab)
+    throw new Error('soumettre : à compléter');
+}
+
+async function empreinteCertificat(id: string): Promise<string> {
+    const fichier = path.resolve(__dirname, '..', '..', 'certificats', `${id}.pdf`);
+    try {
+        return crypto.createHash('sha256').update(await fs.readFile(fichier)).digest('hex');
+    } catch {
+        return crypto.createHash('sha256').update(`certificat fictif ${id}`).digest('hex');
+    }
+}
+
+async function scenario(id: string): Promise<void> {
+    const importateur = await ouvrirSession('1');
+    const autorite = await ouvrirSession('2');
+    try {
+        const ci = contrat(importateur.gateway);
+        const ca = contrat(autorite.gateway);
+        console.log(`1. ${importateur.utilisateur}@${importateur.msp} crée ${id}`);
+        console.log(`   inscrit : ${await soumettre(ci, 'CreerLot', id, 'Artemether-lumefantrine 20/120 mg',
+            'Fabricant Y', 'B1907', '2028-01-31', '600', await empreinteCertificat(id))}`);
+        console.log(`   état lu : détenteur ${(await lireLot(ci, id)).detenteur}`);
+
+        console.log(`2. l'importateur transfère ${id} à la centrale d'achat (CentraleMSP)`);
+        console.log(`   inscrit : ${await soumettre(ci, 'TransfererLot', id, 'CentraleMSP')}`);
+
+        console.log(`3. ${autorite.utilisateur}@${autorite.msp} rappelle ${id}`);
+        console.log(`   inscrit : ${await soumettre(ca, 'RappelerLot', id, 'falsification suspectée')}`);
+        console.log(`   état lu : statut ${(await lireLot(ca, id)).statut}`);
+
+        console.log(`4. l'importateur tente à son tour de rappeler ${id} : doit être refusé`);
+        try {
+            await soumettre(ci, 'RappelerLot', id, 'essai');
+            console.log('   ANORMAL : le rappel a été accepté');
+        } catch (e) {
+            console.log(`   refusé, comme attendu → ${expliquer(e)}`);
+        }
+    } finally {
+        fermer(importateur);
+        fermer(autorite);
+    }
+}
+
+// Événements : reprise au bon endroit après un redémarrage, grâce au point de reprise
+async function ecouter(): Promise<void> {
+    // À COMPLÉTER (voir la fiche du lab)
+    throw new Error('ecouter : à compléter');
+}
+
+async function lire(id: string): Promise<void> {
+    const s = await ouvrirSession(process.env.ORG ?? '1');
+    try {
+        const c = contrat(s.gateway);
+        console.log(JSON.stringify(await lireLot(c, id), null, 2));
+        const historique = JSON.parse(decodeur.decode(await c.evaluateTransaction('HistoriqueLot', id)));
+        console.log('historique (du plus récent au plus ancien) :');
+        for (const v of historique) {
+            console.log(`  ${v.date}  ${v.transaction.slice(0, 12)}…  détenteur ${v.valeur?.detenteur}  statut ${v.valeur?.statut}`);
+        }
+    } finally {
+        fermer(s);
+    }
+}
+
+// Défi : la donnée privée voyage dans le champ transitoire, endossée par l'importateur seul
+async function prix(id: string, montant: string): Promise<void> {
+    // À COMPLÉTER (voir la fiche du lab)
+    throw new Error('prix : à compléter');
+}
+
+async function main(): Promise<void> {
+    const [commande, a, b] = process.argv.slice(2);
+    const id = a ?? `LOT-2026-${String(Date.now() % 10000).padStart(4, '0')}`;
+    switch (commande) {
+        case 'scenario': return scenario(id);
+        case 'ecouter': return ecouter();
+        case 'lire': return lire(id);
+        case 'prix':
+            if (!a || !b) throw new Error('usage : prix ID MONTANT');
+            return prix(a, b);
+        default:
+            console.log('commandes : scenario [ID] | ecouter | lire ID | prix ID MONTANT');
+    }
+}
+
+main().catch((e) => { console.error(`ERREUR : ${expliquer(e)}`); process.exitCode = 1; });

@@ -1,0 +1,17 @@
+# Jupyter Lab dans un conteneur, sur VOTRE machine seulement (127.0.0.1).
+# Depuis le dossier commun/docker :  PARCOURS=ia docker compose up --build
+# puis ouvrez le lien http://127.0.0.1:8888/lab?token=… affiché dans le terminal.
+services:
+  jupyter:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        PARCOURS: ${PARCOURS:-ia}
+    image: cours-blockchain-python-${PARCOURS:-ia}
+    container_name: jupyter-labs
+    ports:
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:8001-8004:8001-8004"   # défi du Lab A1 (nœuds FastAPI)
+    volumes:
+      - ../../:/labs              # le dossier qui contient lab-a1, lab-a3, lab-s1, lab-s3…

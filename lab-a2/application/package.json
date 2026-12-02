@@ -1,0 +1,22 @@
+{
+  "name": "application-lots",
+  "version": "1.0.0",
+  "description": "Application cliente Fabric Gateway du Lab A2",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc",
+    "scenario": "npm run build --silent && node dist/app.js scenario",
+    "ecouter": "npm run build --silent && node dist/app.js ecouter",
+    "lire": "npm run build --silent && node dist/app.js lire",
+    "prix": "npm run build --silent && node dist/app.js prix"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.13.0",
+    "@hyperledger/fabric-gateway": "~1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "~5.8"
+  }
+}

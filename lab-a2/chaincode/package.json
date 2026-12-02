@@ -1,0 +1,25 @@
+{
+  "name": "lots",
+  "version": "1.0.0",
+  "description": "Chaincode du Lab A2 : traçabilité des lots de produits de santé",
+  "private": true,
+  "main": "dist/index.js",
+  "typings": "dist/index.d.ts",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc",
+    "pretest": "tsc",
+    "test": "node --test \"dist/test/**/*.test.js\"",
+    "start": "set -x && fabric-chaincode-node start"
+  },
+  "dependencies": {
+    "fabric-contract-api": "~2.5",
+    "fabric-shim": "~2.5",
+    "json-stringify-deterministic": "^1.0.12",
+    "sort-keys-recursive": "^2.1.10"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "~5.8"
+  }
+}

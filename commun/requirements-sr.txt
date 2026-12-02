@@ -1,0 +1,8 @@
+# Parcours SI/SRC — Labs S1 et S3
+cryptography>=44
+pytest>=8
+networkx>=3.3
+simpy>=4.1
+matplotlib>=3.9
+jupyterlab>=4.2
+semgrep>=1.80
