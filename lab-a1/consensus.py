@@ -24,10 +24,26 @@ class Noeud:
 
     def examiner(self, bloc: dict) -> dict:
         """Vérifie le bloc proposé (index, chaînage, racine, signatures présentes), puis le contresigne."""
-        # À COMPLÉTER
-        raise NotImplementedError("examiner : à compléter")
+        entete = bloc["entete"]
+        if entete["index"] != len(self.chaine) or entete["precedent"] != self.tete():
+            raise ValueError("index ou chaînage incorrect")
+        if entete["racine"] != racine_merkle(bloc["attestations"]):
+            raise ValueError("racine de Merkle incorrecte")
+        invalides = set(bloc["signatures"]) - self._signatures_valides(bloc)
+        if invalides:
+            raise ValueError(f"signature invalide ou organisation inconnue : {sorted(invalides)}")
+        contresigne = copy.deepcopy(bloc)      # le bloc reçu n'est jamais modifié
+        signer_bloc(contresigne, self.org, self.cle)
+        return contresigne
 
     def ajouter(self, bloc: dict) -> bool:
         """N'ajoute le bloc que s'il porte au moins `seuil` signatures valides d'établissements distincts."""
-        # À COMPLÉTER
-        raise NotImplementedError("ajouter : à compléter")
+        entete = bloc["entete"]
+        if entete["index"] != len(self.chaine) or entete["precedent"] != self.tete():
+            return False
+        if entete["racine"] != racine_merkle(bloc["attestations"]):
+            return False
+        if len(self._signatures_valides(bloc)) < self.seuil:
+            return False
+        self.chaine.append(copy.deepcopy(bloc))
+        return True
