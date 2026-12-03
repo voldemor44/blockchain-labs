@@ -148,6 +148,25 @@ def signature_valide(bloc: dict, org: str, cle_pub_hex: str) -> bool:
 
 # --------------------------------------------------------------- C. le vérificateur
 def verifier_chaine(chaine: list, annuaire: dict, seuil: int = 1):
-    """Renvoie (True, None) si la chaîne est correcte, sinon (False, index du premier bloc fautif)."""
-    # À COMPLÉTER
-    raise NotImplementedError("verifier_chaine : à compléter")
+    precedent = GENESE                       # empreinte attendue pour le bloc 0
+
+    for i, bloc in enumerate(chaine):
+        entete = bloc["entete"]
+
+        # 1. index et chaînage
+        if entete["index"] != i or entete["precedent"] != precedent:
+            return (False, i)
+
+        # 2. racine recalculée sur les attestations du bloc
+        if entete["racine"] != racine_merkle(bloc["attestations"]):
+            return (False, i)
+
+        # 3. signatures valides d'organisations de l'annuaire
+        valides = {org for org, cle_pub in annuaire.items()
+                   if signature_valide(bloc, org, cle_pub)}
+        if len(valides) < seuil:
+            return (False, i)
+
+        precedent = hash_bloc(bloc)          # empreinte attendue pour le bloc suivant
+
+    return (True, None)
