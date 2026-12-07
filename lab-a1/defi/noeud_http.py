@@ -34,23 +34,37 @@ app = FastAPI(title=f"Nœud {ORG}")
 @app.post("/examiner")
 def examiner(bloc: dict) -> dict:
     """Vérifie un bloc proposé et le renvoie contresigné ; un nœud malhonnête signe tout."""
-    # À COMPLÉTER
-    raise NotImplementedError("examiner : à compléter")
+    if MALHONNETE:
+        signer_bloc(bloc, ORG, noeud.cle)      # aucune vérification
+        return bloc
+    try:
+        return noeud.examiner(bloc)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.post("/ajouter")
 def ajouter(bloc: dict) -> dict:
-    # À COMPLÉTER
-    raise NotImplementedError("ajouter : à compléter")
+    ajoute = noeud.ajouter(bloc)
+    return {"org": ORG, "ajoute": ajoute, "hauteur": len(noeud.chaine)}
 
 
 @app.get("/chaine")
 def chaine() -> list:
-    # À COMPLÉTER
-    raise NotImplementedError("chaine : à compléter")
+    return noeud.chaine
 
 
 @app.get("/preuve/{index_bloc}/{indice}")
 def preuve(index_bloc: int, indice: int) -> dict:
-    # À COMPLÉTER
-    raise NotImplementedError("preuve : à compléter")
+    if not 0 <= index_bloc < len(noeud.chaine):
+        raise HTTPException(status_code=404, detail="bloc inconnu")
+    attestations = noeud.chaine[index_bloc]["attestations"]
+    if not 0 <= indice < len(attestations):
+        raise HTTPException(status_code=404, detail="attestation inconnue")
+    return {
+        "attestation": attestations[indice],
+        "indice": indice,
+        "taille": len(attestations),
+        "chemin": preuve_inclusion(attestations, indice),
+        "racine": racine_merkle(attestations),
+    }
