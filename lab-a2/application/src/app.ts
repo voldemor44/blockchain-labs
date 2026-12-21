@@ -32,8 +32,21 @@ async function lireLot(c: Contract, id: string): Promise<Record<string, unknown>
 
 // Écriture : on attend le statut final, et on réessaie en cas de conflit de versions
 async function soumettre(c: Contract, fonction: string, ...args: string[]): Promise<string> {
-    // À COMPLÉTER (voir la fiche du lab)
-    throw new Error('soumettre : à compléter');
+    const MAX_REESSAIS = 3;
+    for (let reessai = 0; ; reessai++) {
+        const soumission = await c.submitAsync(fonction, { arguments: args });   // rend la main dès l'envoi
+        const statut = await soumission.getStatus();                              // attend l'inscription dans un bloc
+
+        if (statut.successful) {
+            return `${statut.transactionId.slice(0, 16)}… bloc ${statut.blockNumber}`;
+        }
+        if (statut.code === StatusCode.MVCC_READ_CONFLICT && reessai < MAX_REESSAIS) {
+            await new Promise((r) => setTimeout(r, 200 * 2 ** reessai));          // 200, 400, 800 ms
+            continue;
+        }
+        const nom = Object.entries(StatusCode).find(([, v]) => v === statut.code)?.[0];
+        throw new Error(`transaction ${statut.transactionId.slice(0, 16)}… invalidée : ${nom}`);
+    }
 }
 
 async function empreinteCertificat(id: string): Promise<string> {
@@ -78,8 +91,26 @@ async function scenario(id: string): Promise<void> {
 
 // Événements : reprise au bon endroit après un redémarrage, grâce au point de reprise
 async function ecouter(): Promise<void> {
-    // À COMPLÉTER (voir la fiche du lab)
-    throw new Error('ecouter : à compléter');
+    const s = await ouvrirSession(process.env.ORG ?? '2');            // l'autorité par défaut
+    try {
+        const pointDeReprise = await checkpointers.file(path.resolve(__dirname, '..', 'reprise-rappels.json'));
+        const evenements = await s.gateway.getNetwork(CANAL).getChaincodeEvents(CHAINCODE, {
+            checkpoint: pointDeReprise,
+            startBlock: BigInt(0),
+        });
+        process.once('SIGINT', () => evenements.close());              // Ctrl+C : termine la boucle proprement
+
+        console.log(`écoute des événements de lots sur ${CANAL} (Ctrl+C pour arrêter)…`);
+        for await (const ev of evenements) {
+            if (ev.eventName === 'LotRappele') {
+                const r = JSON.parse(decodeur.decode(ev.payload));
+                console.log(`[bloc ${ev.blockNumber}] RAPPEL du lot ${r.id} — motif : ${r.motif} — ${r.date}`);
+            }
+            await pointDeReprise.checkpointChaincodeEvent(ev);         // mémoriser où l'on en est
+        }
+    } finally {
+        fermer(s);
+    }
 }
 
 async function lire(id: string): Promise<void> {
@@ -99,8 +130,31 @@ async function lire(id: string): Promise<void> {
 
 // Défi : la donnée privée voyage dans le champ transitoire, endossée par l'importateur seul
 async function prix(id: string, montant: string): Promise<void> {
-    // À COMPLÉTER (voir la fiche du lab)
-    throw new Error('prix : à compléter');
+    const importateur = await ouvrirSession('1');
+    const autorite = await ouvrirSession('2');
+    try {
+        const ci = contrat(importateur.gateway);
+        const ca = contrat(autorite.gateway);
+        const sel = crypto.randomBytes(16).toString('hex');               // 128 bits, gardé par l'importateur
+
+        await ci.submit('EnregistrerPrix', {
+            arguments: [id],                                              // jamais le prix en argument
+            transientData: { prix: JSON.stringify({ prix: Number(montant), sel }) },
+            endorsingOrganizations: ['Org1MSP'],
+        });
+        console.log('prix enregistré dans la collection privée prixImportateur');
+        console.log(`importateur lit : ${decodeur.decode(await ci.evaluateTransaction('LirePrix', id))}`);
+        console.log(`autorité lit l'empreinte : ${decodeur.decode(await ca.evaluateTransaction('EmpreintePrix', id))}`);
+        try {
+            await ca.evaluateTransaction('LirePrix', id);
+            console.log('ANORMAL : l\'autorité a pu lire le prix');
+        } catch (e) {
+            console.log(`autorité lit le prix : refusé → ${expliquer(e)}`);
+        }
+    } finally {
+        fermer(importateur);
+        fermer(autorite);
+    }
 }
 
 async function main(): Promise<void> {

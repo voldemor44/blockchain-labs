@@ -112,28 +112,83 @@ export class LotContract extends Contract {
     @Transaction(false)
     @Returns('string')
     public async HistoriqueLot(ctx: Context, id: string): Promise<string> {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('HistoriqueLot : à compléter');
+    const versions = [];
+    for await (const modif of ctx.stub.getHistoryForKey(id)) {
+        versions.push({
+            transaction: modif.txId,
+            date: new Date(Number(modif.timestamp.seconds.toString()) * 1000).toISOString(),
+            supprime: modif.isDelete,
+            valeur: modif.value && modif.value.length > 0
+                ? JSON.parse(Buffer.from(modif.value).toString('utf8'))
+                : null,
+        });
     }
+    return JSON.stringify(versions);        // plus récente en premier : l'ordre est conservé
+}
 
     // --------------------------------------------------------------------- défi
     @Transaction()
     public async EnregistrerPrix(ctx: Context, id: string): Promise<void> {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('EnregistrerPrix : à compléter');
+        exigerOrganisation(ctx, IMPORTATEUR); // 1. qui appelle ?
+        if (ctx.clientIdentity.getMSPID() !== ctx.stub.getMspID()) {
+          throw new Error(
+            "la transaction doit être soumise à un pair de votre organisation",
+          );
+        }
+
+        const transitoire = ctx.stub.getTransient().get("prix"); // 2. entrées valides ?
+        if (!transitoire) {
+          throw new Error("champ transitoire « prix » absent");
+        }
+        let donnees: { prix?: unknown; sel?: unknown };
+        try {
+          donnees = JSON.parse(Buffer.from(transitoire).toString("utf8"));
+        } catch {
+          throw new Error("champ transitoire « prix » : JSON invalide");
+        }
+        const { prix, sel } = donnees;
+        if (typeof prix !== "number" || !Number.isInteger(prix) || prix <= 0) {
+          throw new Error("prix invalide : entier positif attendu");
+        }
+        if (typeof sel !== "string" || !/^[0-9a-fA-F]{32,}$/.test(sel)) {
+          throw new Error(
+            "sel invalide : au moins 32 caractères hexadécimaux attendus",
+          );
+        }
+
+        if (!(await this.LotExiste(ctx, id))) {
+          // 3. état cohérent ?
+          throw new Error(`le lot ${id} n'existe pas`);
+        }
+        await ctx.stub.putPrivateData(
+          COLLECTION_PRIX,
+          id,
+          octets({ id, prix, sel }),
+        );
+
     }
 
     @Transaction(false)
     @Returns('string')
     public async LirePrix(ctx: Context, id: string): Promise<string> {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('LirePrix : à compléter');
+       exigerOrganisation(ctx, IMPORTATEUR);
+       const donnees = await ctx.stub.getPrivateData(COLLECTION_PRIX, id);
+       if (!donnees || donnees.length === 0) {
+         throw new Error(`aucun prix enregistré pour le lot ${id}`);
+       }
+       return Buffer.from(donnees).toString("utf8");
     }
 
     @Transaction(false)
     @Returns('string')
     public async EmpreintePrix(ctx: Context, id: string): Promise<string> {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('EmpreintePrix : à compléter');
+        const empreinte = await ctx.stub.getPrivateDataHash(
+          COLLECTION_PRIX,
+          id,
+        );
+        if (!empreinte || empreinte.length === 0) {
+          throw new Error(`aucun prix enregistré pour le lot ${id}`);
+        }
+        return Buffer.from(empreinte).toString("hex");
     }
 }
