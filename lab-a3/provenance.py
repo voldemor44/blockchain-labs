@@ -26,8 +26,7 @@ def enregistrement(X, y, i: int) -> dict:
 
 
 def feuille_enregistrement(e: dict) -> bytes:
-    # À COMPLÉTER
-    raise NotImplementedError("feuille_enregistrement : à compléter")
+    return hashlib.sha256(b"\x00" + canonique(e)).digest()
 
 
 def feuilles(X, y, indices) -> list:
@@ -36,21 +35,25 @@ def feuilles(X, y, indices) -> list:
 
 
 def racine_jeu(X, y, indices) -> str:
-    # À COMPLÉTER
-    raise NotImplementedError("racine_jeu : à compléter")
+    return _mth(feuilles(X, y, indices)).hex()
 
 
 def preuve_appartenance(X, y, indices, i: int) -> dict:
     """Chemin d'audit de l'enregistrement i dans le jeu formé par `indices`."""
-    # À COMPLÉTER
-    raise NotImplementedError("preuve_appartenance : à compléter")
+    tries = sorted(indices)
+    m = tries.index(i)                                               # position de i dans la liste triée
+    return {"enregistrement": enregistrement(X, y, i), "position": m, "taille": len(tries),
+            "chemin": [p.hex() for p in _chemin(m, feuilles(X, y, tries))]}
 
 
 # --------------------------------------------------------------- les fichiers
 def empreinte_fichier(chemin) -> str:
     """SHA-256 des octets d'un fichier, lu par blocs : on n'interprète JAMAIS le contenu."""
-    # À COMPLÉTER
-    raise NotImplementedError("empreinte_fichier : à compléter")
+    h = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(1 << 16), b""):              # blocs de 64 Kio
+            h.update(bloc)
+    return h.hexdigest()
 
 
 # -------------------------------------------------------------- le manifeste
@@ -87,10 +90,12 @@ def cle_publique_hex(cle: Ed25519PrivateKey) -> str:
 
 def signer_manifeste(manifeste: dict, cle: Ed25519PrivateKey) -> str:
     """Signature Ed25519 des octets canoniques du manifeste, en hexadécimal (128 caractères)."""
-    # À COMPLÉTER
-    raise NotImplementedError("signer_manifeste : à compléter")
-
+    return cle.sign(canonique(manifeste)).hex()
 
 def verifier_signature(manifeste: dict, signature_hex: str, cle_publique: str) -> bool:
-    # À COMPLÉTER
-    raise NotImplementedError("verifier_signature : à compléter")
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(cle_publique)).verify(
+            bytes.fromhex(signature_hex), canonique(manifeste))
+        return True
+    except Exception:                                                # signature invalide, hexadécimal mal formé…
+        return False

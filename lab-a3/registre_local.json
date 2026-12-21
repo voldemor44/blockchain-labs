@@ -1,0 +1,16 @@
+{
+  "entrees": {
+    "classif-tumeurs@1.0.0": {
+      "nom": "classif-tumeurs",
+      "version": "1.0.0",
+      "empreinteManifeste": "05190791876c0ef44350242a28e34ee52229bd1ece487d4ebf305d510d5f13a2",
+      "signature": "8d21e575b11281ae02e7246ba24f7a9f396582efca3009c4b7b683b6c90321654464c1b0a602f6c5cab6388c0cdb3de6dd7b16f40df2854eadf17d86d4eae002",
+      "clePublique": "d5d58c055667cd34b28c2091821895e11b0c5b4ba02c37a009c29d3fa9a71496",
+      "responsable": "binome-00",
+      "statut": "actif",
+      "enregistrePar": "local",
+      "enregistreLe": "2026-12-21T16:15:41.699507+00:00"
+    }
+  },
+  "signature": "c7185f5b2ee1a7f31262ca50491575fe85b5367f0f102353d71397cca58f28debc1629d84f952ce2a3b8dbbe2ad4852e74cd9ed451b988e22231f55662ef5405"
+}

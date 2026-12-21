@@ -154,8 +154,32 @@ async function lire(id) {
 }
 // Défi : la donnée privée voyage dans le champ transitoire, endossée par l'importateur seul
 async function prix(id, montant) {
-    // À COMPLÉTER (voir la fiche du lab)
-    throw new Error('prix : à compléter');
+    const importateur = await (0, connexion_1.ouvrirSession)('1');
+    const autorite = await (0, connexion_1.ouvrirSession)('2');
+    try {
+        const ci = contrat(importateur.gateway);
+        const ca = contrat(autorite.gateway);
+        const sel = crypto.randomBytes(16).toString('hex'); // 128 bits, gardé par l'importateur
+        await ci.submit('EnregistrerPrix', {
+            arguments: [id], // jamais le prix en argument
+            transientData: { prix: JSON.stringify({ prix: Number(montant), sel }) },
+            endorsingOrganizations: ['Org1MSP'],
+        });
+        console.log('prix enregistré dans la collection privée prixImportateur');
+        console.log(`importateur lit : ${decodeur.decode(await ci.evaluateTransaction('LirePrix', id))}`);
+        console.log(`autorité lit l'empreinte : ${decodeur.decode(await ca.evaluateTransaction('EmpreintePrix', id))}`);
+        try {
+            await ca.evaluateTransaction('LirePrix', id);
+            console.log('ANORMAL : l\'autorité a pu lire le prix');
+        }
+        catch (e) {
+            console.log(`autorité lit le prix : refusé → ${expliquer(e)}`);
+        }
+    }
+    finally {
+        (0, connexion_1.fermer)(importateur);
+        (0, connexion_1.fermer)(autorite);
+    }
 }
 async function main() {
     const [commande, a, b] = process.argv.slice(2);

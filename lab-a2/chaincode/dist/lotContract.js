@@ -89,21 +89,63 @@ let LotContract = class LotContract extends fabric_contract_api_1.Contract {
     }
     // ---------------------------------------------------------- approfondissement
     async HistoriqueLot(ctx, id) {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('HistoriqueLot : à compléter');
+        const versions = [];
+        for await (const modif of ctx.stub.getHistoryForKey(id)) {
+            versions.push({
+                transaction: modif.txId,
+                date: new Date(Number(modif.timestamp.seconds.toString()) * 1000).toISOString(),
+                supprime: modif.isDelete,
+                valeur: modif.value && modif.value.length > 0
+                    ? JSON.parse(Buffer.from(modif.value).toString('utf8'))
+                    : null,
+            });
+        }
+        return JSON.stringify(versions); // plus récente en premier : l'ordre est conservé
     }
     // --------------------------------------------------------------------- défi
     async EnregistrerPrix(ctx, id) {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('EnregistrerPrix : à compléter');
+        (0, regles_1.exigerOrganisation)(ctx, regles_1.IMPORTATEUR); // 1. qui appelle ?
+        if (ctx.clientIdentity.getMSPID() !== ctx.stub.getMspID()) {
+            throw new Error("la transaction doit être soumise à un pair de votre organisation");
+        }
+        const transitoire = ctx.stub.getTransient().get("prix"); // 2. entrées valides ?
+        if (!transitoire) {
+            throw new Error("champ transitoire « prix » absent");
+        }
+        let donnees;
+        try {
+            donnees = JSON.parse(Buffer.from(transitoire).toString("utf8"));
+        }
+        catch {
+            throw new Error("champ transitoire « prix » : JSON invalide");
+        }
+        const { prix, sel } = donnees;
+        if (typeof prix !== "number" || !Number.isInteger(prix) || prix <= 0) {
+            throw new Error("prix invalide : entier positif attendu");
+        }
+        if (typeof sel !== "string" || !/^[0-9a-fA-F]{32,}$/.test(sel)) {
+            throw new Error("sel invalide : au moins 32 caractères hexadécimaux attendus");
+        }
+        if (!(await this.LotExiste(ctx, id))) {
+            // 3. état cohérent ?
+            throw new Error(`le lot ${id} n'existe pas`);
+        }
+        await ctx.stub.putPrivateData(regles_1.COLLECTION_PRIX, id, octets({ id, prix, sel }));
     }
     async LirePrix(ctx, id) {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('LirePrix : à compléter');
+        (0, regles_1.exigerOrganisation)(ctx, regles_1.IMPORTATEUR);
+        const donnees = await ctx.stub.getPrivateData(regles_1.COLLECTION_PRIX, id);
+        if (!donnees || donnees.length === 0) {
+            throw new Error(`aucun prix enregistré pour le lot ${id}`);
+        }
+        return Buffer.from(donnees).toString("utf8");
     }
     async EmpreintePrix(ctx, id) {
-        // À COMPLÉTER (voir la fiche du lab)
-        throw new Error('EmpreintePrix : à compléter');
+        const empreinte = await ctx.stub.getPrivateDataHash(regles_1.COLLECTION_PRIX, id);
+        if (!empreinte || empreinte.length === 0) {
+            throw new Error(`aucun prix enregistré pour le lot ${id}`);
+        }
+        return Buffer.from(empreinte).toString("hex");
     }
 };
 exports.LotContract = LotContract;
